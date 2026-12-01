@@ -126,6 +126,28 @@ catalog:
 `,
 			wantErr: "catalog.path",
 		},
+		{
+			name: "valid config with headers",
+			yaml: `
+proxy: https://litellm.example.com
+headers:
+  x-litellm-api-key: sk-test-key
+models:
+  - model_a
+`,
+			wantErr: "",
+		},
+		{
+			name: "invalid header name",
+			yaml: `
+proxy: https://litellm.example.com
+headers:
+  "bad header": value
+models:
+  - model_a
+`,
+			wantErr: "headers: \"bad header\" is not a valid HTTP header name",
+		},
 	}
 
 	for _, tt := range tests {

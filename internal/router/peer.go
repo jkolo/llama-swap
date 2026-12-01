@@ -32,6 +32,7 @@ type peerMember struct {
 	// passthroughAuth forwards the client's credentials to the peer
 	// instead of stripping them.
 	passthroughAuth bool
+	headers         map[string]string
 	// upstream is the provider behind the peer, guessed once from its proxy
 	// host. hint.Unknown when no detection rule matches.
 	upstream hint.Upstream
@@ -176,6 +177,7 @@ func NewPeer(cfg config.Config, logger *logmon.Monitor) (*Peer, error) {
 			tailcat:         tailcatClient,
 			apiKey:          peer.ApiKey,
 			passthroughAuth: peer.EnablePassthroughAuth,
+			headers:         peer.Headers,
 			upstream:        hint.ForURL(peer.ProxyURL),
 		}
 		if peer.Catalog != nil {
@@ -336,10 +338,7 @@ func (r *Peer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if !pp.passthroughAuth {
 		swaputil.StripAuthHeaders(req.Header)
 	}
-	if pp.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+pp.apiKey)
-		req.Header.Set("x-api-key", pp.apiKey)
-	}
+	setPeerAuthHeaders(req.Header, pp.apiKey, pp.headers)
 
 	// Cancel the proxy request when the client disconnects or shutdown times out.
 	// Deriving from the request covers the client half directly and keeps the
@@ -354,4 +353,17 @@ func (r *Peer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 	stopShutdown()
 	cancel()
+}
+
+// setPeerAuthHeaders applies a peer's apiKey (as Authorization: Bearer and
+// x-api-key, replacing whatever the client sent) and then its configured
+// headers, so an explicit header always wins over the apiKey defaults.
+func setPeerAuthHeaders(h http.Header, apiKey string, headers map[string]string) {
+	if apiKey != "" {
+		h.Set("Authorization", "Bearer "+apiKey)
+		h.Set("x-api-key", apiKey)
+	}
+	for name, value := range headers {
+		h.Set(name, value)
+	}
 }

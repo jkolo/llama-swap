@@ -26,6 +26,8 @@ peers:
   upstream1:
     proxy: "http://10.0.0.5:8080"
     apiKey: "peer-shared-secret"
+    headers:
+      x-litellm-api-key: "peer-header-secret"
     models: ["remote-model"]
 `
 
@@ -50,6 +52,7 @@ func TestConfig_RedactedYAML_RemovesEveryCredential(t *testing.T) {
 		"hf_AAAAAAAAAAAAAAAAAAAAAAAA",
 		"hf_BBBBBBBBBBBBBBBBBBBBBBBB",
 		"peer-shared-secret",
+		"peer-header-secret",
 	} {
 		if strings.Contains(out, leak) {
 			t.Errorf("redacted config still contains secret %q:\n%s", leak, out)

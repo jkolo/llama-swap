@@ -974,3 +974,53 @@ func TestPeer_ServeHTTP_PassthroughAuth(t *testing.T) {
 		})
 	}
 }
+
+func TestPeer_ServeHTTP_HeadersInjectedWithoutTouchingAuthorization(t *testing.T) {
+	tests := []struct {
+		name        string
+		passthrough bool
+		wantAuth    string
+	}{
+		{"client auth stripped by default", false, ""},
+		{"client auth forwarded when enabled", true, "Bearer sk-ant-oat-client"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotAuth, gotLiteLLMKey string
+			testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotAuth = r.Header.Get("Authorization")
+				gotLiteLLMKey = r.Header.Get("x-litellm-api-key")
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer testServer.Close()
+
+			proxyURL, _ := url.Parse(testServer.URL)
+			peers := config.PeerDictionaryConfig{
+				"peer1": config.PeerConfig{
+					Proxy:                 testServer.URL,
+					ProxyURL:              proxyURL,
+					Headers:               map[string]string{"x-litellm-api-key": "sk-litellm"},
+					EnablePassthroughAuth: tt.passthrough,
+					Models:                []string{"test-model"},
+				},
+			}
+
+			pr, err := NewPeer(config.Config{Peers: peers}, testLogger)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			req := httptest.NewRequest("POST", "/v1/messages", nil)
+			req.Header.Set("Authorization", "Bearer sk-ant-oat-client")
+			*req = *req.WithContext(swaputil.SetContext(req.Context(), swaputil.ReqContextData{Model: "test-model", ModelID: "test-model"}))
+			pr.ServeHTTP(httptest.NewRecorder(), req)
+
+			if gotLiteLLMKey != "sk-litellm" {
+				t.Errorf("expected x-litellm-api-key 'sk-litellm', got %q", gotLiteLLMKey)
+			}
+			if gotAuth != tt.wantAuth {
+				t.Errorf("Authorization=%q want %q", gotAuth, tt.wantAuth)
+			}
+		})
+	}
+}

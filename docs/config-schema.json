@@ -1484,6 +1484,14 @@
                         "default": false,
                         "description": "Forward the client's Authorization and x-api-key headers to the peer. Off by default, so they are stripped and only apiKey (if set) is sent. Dangerous: the keys clients use for this llama-swap are leaked to the peer."
                     },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "default": {},
+                        "description": "Headers set on every request sent to this peer, catalog fetches included, after apiKey so an explicit header wins. Unlike apiKey they do not replace Authorization or x-api-key, e.g. to send a LiteLLM key as x-litellm-api-key; the client's own credentials reach the peer only with enablePassthroughAuth. Values are always redacted from the config shown in the UI."
+                    },
                     "tailcatKey": {
                         "type": "string",
                         "minLength": 1,

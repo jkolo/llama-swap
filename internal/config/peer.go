@@ -41,6 +41,13 @@ type PeerConfig struct {
 	// Timeout settings for proxy connections
 	Timeouts TimeoutsConfig `yaml:"timeouts"`
 
+	// Headers are set on every request sent to this peer, catalog fetches
+	// included. Unlike apiKey they do not replace Authorization or
+	// x-api-key, so with EnablePassthroughAuth a client's own credentials
+	// (e.g. a Claude OAuth token for a LiteLLM BYOK model) reach the peer
+	// while the peer's key travels in a header of its own.
+	Headers map[string]string `yaml:"headers,omitempty"`
+
 	tailcatBlob       string
 	tailcatPrivateKey *tailcat.PrivateKey
 }
@@ -187,6 +194,11 @@ func (c *PeerConfig) UnmarshalYAML(unmarshal func(interface{}) error) error {
 	}
 	if err := defaults.Timeouts.Validate(); err != nil {
 		return err
+	}
+	for name := range defaults.Headers {
+		if !IsHTTPToken(name) {
+			return fmt.Errorf("headers: %q is not a valid HTTP header name", name)
+		}
 	}
 
 	if err := normalizePeerModels(&defaults); err != nil {

@@ -1119,6 +1119,16 @@ peers:
     #   the peer, which can leak secrets to a third party
     # - apiKey, when set, still replaces the forwarded headers
     enablePassthroughAuth: false
+    # headers: extra headers set on every request to this peer
+    # - optional, default: {}
+    # - also sent with catalog fetches
+    # - applied after apiKey, so an explicit header wins
+    # - unlike apiKey they do not replace Authorization or x-api-key,
+    #   e.g. a LiteLLM key as x-litellm-api-key; the client's own
+    #   credentials reach the peer only with enablePassthroughAuth: true
+    # - values are redacted from the config shown in the UI
+    headers:
+      HTTP-Referer: https://example.com
     models:
       - meta-llama/llama-3.1-8b-instruct
       - qwen/qwen3-235b-a22b-2507

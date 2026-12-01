@@ -267,10 +267,7 @@ func (r *Peer) fetchCatalog(member *peerMember, peer config.PeerConfig) ([]byte,
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	if member.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+member.apiKey)
-		req.Header.Set("x-api-key", member.apiKey)
-	}
+	setPeerAuthHeaders(req.Header, member.apiKey, member.headers)
 
 	client := &http.Client{
 		Transport: member.transport,
