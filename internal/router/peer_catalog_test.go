@@ -542,3 +542,32 @@ peers:
 	assert.EqualValues(t, 32768, contextLength("both-model"), "reported context_length wins")
 	assert.Nil(t, contextLength("bare-model"), "nothing to fill from")
 }
+
+func TestPeer_CatalogContextOverride(t *testing.T) {
+	peer := newCatalogPeer(t, `{"object":"list","data":[
+		{"id":"glm-5-3","context_length":200000,"context_window":200000},
+		{"id":"qwen3","context_length":32768}
+	]}`)
+	cfg := loadPeerConfig(t, `
+peers:
+  cloud:
+    proxy: `+peer.URL+`
+    catalog:
+      context:
+        "^glm-5": 1048576
+`)
+	pr, err := NewPeer(cfg, testLogger)
+	require.NoError(t, err)
+	t.Cleanup(func() { pr.Shutdown(time.Second) })
+	pr.catalogStatus = map[string]*PeerCatalogStatus{"cloud": {PeerID: "cloud"}}
+	require.NoError(t, pr.refreshCatalog(nil, pr.byID["cloud"], cfg.Peers["cloud"], nil))
+
+	glm, ok := cfg.PeerModelRecord("cloud", "glm-5-3")
+	require.True(t, ok)
+	assert.EqualValues(t, 1048576, glm["context_length"])
+	assert.EqualValues(t, 1048576, glm["context_window"], "context_window would otherwise keep the wrong number")
+
+	qwen, ok := cfg.PeerModelRecord("cloud", "qwen3")
+	require.True(t, ok)
+	assert.EqualValues(t, 32768, qwen["context_length"], "unmatched model keeps its own value")
+}

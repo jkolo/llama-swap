@@ -3,7 +3,7 @@ title: Route to remote peers
 summary: Expose models from another llama-swap host or API provider, listed by hand or discovered from the peer's model list.
 category: guides
 tags: [peers, remote, networking, discovery, catalog]
-config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.headers, peers.*.models, peers.*.catalog, peers.*.catalog.path, peers.*.catalog.refresh, peers.*.catalog.limit, peers.*.catalog.transitive]
+config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.headers, peers.*.models, peers.*.catalog, peers.*.catalog.path, peers.*.catalog.refresh, peers.*.catalog.limit, peers.*.catalog.transitive, peers.*.catalog.context]
 updated: 2026-12-01
 ---
 
@@ -74,6 +74,16 @@ peers:
   context length and capabilities, and update without a restart.
   A peer that reports the context size only as `max_input_tokens` (LiteLLM)
   or `context_window` gets it copied into `context_length`.
+- When the peer reports a wrong context size, set it with `catalog.context`.
+  Keys are regexes matched anywhere in the model ID; the longest matching
+  pattern wins:
+
+  ```yaml
+  catalog:
+    context:
+      "^glm-5": 200000
+      "^glm-5-3": 1048576   # beats ^glm-5 for glm-5-3*
+  ```
 - Peers that are themselves llama-swap list their own peers' models and
   aliases. Those are skipped unless `catalog.transitive: true`, so two hosts
   that peer with each other do not loop.
