@@ -19,6 +19,13 @@ var secretKeyHints = []string{
 	"apikey", "api_key", "token", "secret", "password", "passwd", "credential", "bearer",
 }
 
+// secretKeys are mapping keys whose values are always dropped although their
+// names look innocent: peers.<id>.headers exists to carry upstream
+// credentials under arbitrary header names such as x-litellm-api-key.
+var secretKeys = map[string]bool{
+	"headers": true,
+}
+
 // secretValuePatterns match well-known credential formats wherever they land --
 // inside a cmd string, an env entry, a macro, or free-form metadata -- so a
 // secret is caught even when the key holding it looks innocent. Each pattern is
@@ -221,6 +228,9 @@ func scrubTokens(s string) string {
 func isSecretKey(key string) bool {
 	if key == "" {
 		return false
+	}
+	if secretKeys[key] {
+		return true
 	}
 	lower := strings.ToLower(key)
 	for _, hint := range secretKeyHints {

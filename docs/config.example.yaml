@@ -1031,6 +1031,16 @@ peers:
     # - key will be injected into headers: Authorization: Bearer <key> and x-api-key: <key>
     # - can be a string or a macro
     apiKey: ${env.OPENROUTER_API_KEY}
+    # headers: extra headers set on every request to this peer
+    # - optional, default: {}
+    # - also sent with catalog fetches
+    # - applied after apiKey, so an explicit header wins
+    # - unlike apiKey they leave the client's Authorization header alone,
+    #   e.g. a LiteLLM key as x-litellm-api-key while the client's own
+    #   token passes through
+    # - values are redacted from the config shown in the UI
+    headers:
+      HTTP-Referer: https://example.com
     models:
       - meta-llama/llama-3.1-8b-instruct
       - qwen/qwen3-235b-a22b-2507

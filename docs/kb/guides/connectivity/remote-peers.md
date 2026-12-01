@@ -3,8 +3,8 @@ title: Route to remote peers
 summary: Expose models from another llama-swap host or API provider, listed by hand or discovered from the peer's model list.
 category: guides
 tags: [peers, remote, networking, discovery, catalog]
-config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.models, peers.*.catalog, peers.*.catalog.path, peers.*.catalog.refresh, peers.*.catalog.limit, peers.*.catalog.transitive]
-updated: 2026-11-21
+config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.headers, peers.*.models, peers.*.catalog, peers.*.catalog.path, peers.*.catalog.refresh, peers.*.catalog.limit, peers.*.catalog.transitive]
+updated: 2026-12-01
 ---
 
 # Route to remote peers
@@ -24,6 +24,21 @@ peers:
 The peer must be reachable from this host and its API key must match the remote
 server. See `guides/api-integration/api-keys-and-auth` for keeping it out of
 the committed file.
+
+`apiKey` replaces the client's `Authorization` header. When the client's own
+token must reach the peer, as with a LiteLLM proxy forwarding a user's
+Claude token, send the peer's key in a header of its own with `headers`:
+
+```yaml
+peers:
+  litellm:
+    proxy: https://litellm.example.com
+    headers:
+      x-litellm-api-key: ${env.LITELLM_KEY}
+```
+
+`headers` go on every request to the peer, catalog fetches included, and win
+over `apiKey` when both set the same header.
 
 ## Discover models automatically
 
