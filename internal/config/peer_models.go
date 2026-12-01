@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 const (
@@ -28,6 +29,9 @@ type PeerCatalogConfig struct {
 	// failed fetch. It doubles on each failure in a row up to Refresh; a
 	// successful fetch goes back to Refresh.
 	Retry int `yaml:"retry"`
+	// Timeout limits one fetch, in seconds. 0 means refresh, at most a
+	// minute; see FetchTimeout.
+	Timeout int `yaml:"timeout"`
 	// Limit caps how many discovered models are kept from this peer.
 	Limit int `yaml:"limit"`
 	// Transitive imports entries the peer itself proxies from its own peers,
@@ -37,6 +41,15 @@ type PeerCatalogConfig struct {
 	// that replaces what the peer reports, for peers whose numbers are
 	// wrong or missing. See ContextOverride for which pattern wins.
 	Context map[string]int `yaml:"context,omitempty"`
+}
+
+// FetchTimeout returns how long one catalog fetch may take: Timeout when
+// set, otherwise refresh capped at a minute.
+func (c PeerCatalogConfig) FetchTimeout() time.Duration {
+	if c.Timeout > 0 {
+		return time.Duration(c.Timeout) * time.Second
+	}
+	return min(time.Duration(c.Refresh)*time.Second, time.Minute)
 }
 
 // ContextOverride returns the catalog.context length for a model ID, or 0
@@ -145,6 +158,9 @@ func normalizePeerModels(c *rawPeerConfig) error {
 		}
 		if cat.Retry < 0 {
 			return fmt.Errorf("catalog.retry cannot be negative")
+		}
+		if cat.Timeout < 0 {
+			return fmt.Errorf("catalog.timeout cannot be negative")
 		}
 		if cat.Limit == 0 {
 			cat.Limit = DefaultPeerCatalogLimit

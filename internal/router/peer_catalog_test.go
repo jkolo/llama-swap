@@ -624,3 +624,42 @@ peers:
 		"the failed first fetch was not retried within catalog.retry")
 	assert.Equal(t, int32(2), fetches.Load())
 }
+
+// TestPeer_CatalogFetchHonorsTimeout proves catalog.timeout bounds a fetch
+// from a peer that never answers, instead of the default of up to a minute.
+func TestPeer_CatalogFetchHonorsTimeout(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	cfg := loadPeerConfig(t, `
+peers:
+  slow:
+    proxy: `+srv.URL+`
+    catalog:
+      refresh: 3600
+      timeout: 1
+`)
+	pr, err := NewPeer(cfg, testLogger)
+	require.NoError(t, err)
+	t.Cleanup(func() { pr.Shutdown(time.Second) })
+
+	errCh := make(chan error, 1)
+	start := time.Now()
+	go func() {
+		_, err := pr.fetchCatalog(pr.byID["slow"], cfg.Peers["slow"])
+		errCh <- err
+	}()
+	select {
+	case err := <-errCh:
+		require.Error(t, err)
+		assert.Less(t, time.Since(start), 4*time.Second)
+	case <-time.After(5 * time.Second):
+		t.Fatal("fetchCatalog ignored catalog.timeout")
+	}
+}
