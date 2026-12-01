@@ -486,3 +486,26 @@ func TestPeer_CatalogCacheKeyIncludesCredentials(t *testing.T) {
 	peer.ApiKey = "account-a"
 	assert.Equal(t, keyA, peerCatalogCacheKey("kitchen", peer), "stable for the same settings")
 }
+
+func TestPeer_CatalogSendsPeerHeaders(t *testing.T) {
+	var gotKey atomic.Value
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotKey.Store(r.Header.Get("x-litellm-api-key"))
+		io.WriteString(w, testCatalog)
+	}))
+	t.Cleanup(srv.Close)
+	cfg := loadPeerConfig(t, `
+peers:
+  litellm:
+    proxy: `+srv.URL+`
+    headers:
+      x-litellm-api-key: sk-litellm
+`)
+	pr, err := NewPeer(cfg, testLogger)
+	require.NoError(t, err)
+	t.Cleanup(func() { pr.Shutdown(time.Second) })
+	pr.catalogStatus = map[string]*PeerCatalogStatus{"litellm": {PeerID: "litellm"}}
+
+	require.NoError(t, pr.refreshCatalog(nil, pr.byID["litellm"], cfg.Peers["litellm"], nil))
+	assert.Equal(t, "sk-litellm", gotKey.Load())
+}

@@ -21,8 +21,10 @@ var secretKeyHints = []string{
 }
 
 // secretKeyNames are mapping keys that hold secrets but are too generic to
-// match as substrings: auth[].settings.keys.
-var secretKeyNames = []string{"keys"}
+// match as substrings: auth[].settings.keys, and peers.<id>.headers, which
+// carries upstream credentials under arbitrary header names such as
+// x-litellm-api-key.
+var secretKeyNames = []string{"keys", "headers"}
 
 // secretValuePatterns match well-known credential formats wherever they land --
 // inside a cmd string, an env entry, a macro, or free-form metadata -- so a

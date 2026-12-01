@@ -922,3 +922,42 @@ func TestNewPeer_UpstreamFromProxyHost(t *testing.T) {
 		t.Errorf("other upstream = %q, want unknown", got)
 	}
 }
+
+func TestPeer_ServeHTTP_HeadersInjectedWithoutTouchingAuthorization(t *testing.T) {
+	var gotAuth, gotLiteLLMKey string
+	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotLiteLLMKey = r.Header.Get("x-litellm-api-key")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer testServer.Close()
+
+	proxyURL, _ := url.Parse(testServer.URL)
+	peers := config.PeerDictionaryConfig{
+		"peer1": config.PeerConfig{
+			Proxy:    testServer.URL,
+			ProxyURL: proxyURL,
+			Headers:  map[string]string{"x-litellm-api-key": "sk-litellm"},
+			Models:   []string{"test-model"},
+		},
+	}
+
+	pr, err := NewPeer(config.Config{Peers: peers}, testLogger)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest("POST", "/v1/messages", nil)
+	req.Header.Set("Authorization", "Bearer sk-ant-oat-client")
+	*req = *req.WithContext(swaputil.SetContext(req.Context(), swaputil.ReqContextData{Model: "test-model", ModelID: "test-model"}))
+	w := httptest.NewRecorder()
+
+	pr.ServeHTTP(w, req)
+
+	if gotLiteLLMKey != "sk-litellm" {
+		t.Errorf("expected x-litellm-api-key 'sk-litellm', got %q", gotLiteLLMKey)
+	}
+	if gotAuth != "Bearer sk-ant-oat-client" {
+		t.Errorf("expected client's Authorization to pass through, got %q", gotAuth)
+	}
+}

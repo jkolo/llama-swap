@@ -1274,6 +1274,14 @@
                         "default": "",
                         "description": "A string key to be injected into the request. If blank, no key will be added. Key will be injected into headers: Authorization: Bearer <key> and x-api-key: <key>."
                     },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "default": {},
+                        "description": "Headers set on every request sent to this peer, catalog fetches included, after apiKey so an explicit header wins. Unlike apiKey they leave the client's Authorization header alone, e.g. to send a LiteLLM key as x-litellm-api-key while a client's own token passes through. Values are always redacted from the config shown in the UI."
+                    },
                     "tailcatKey": {
                         "type": "string",
                         "minLength": 1,
