@@ -571,3 +571,56 @@ peers:
 	require.True(t, ok)
 	assert.EqualValues(t, 32768, qwen["context_length"], "unmatched model keeps its own value")
 }
+
+func TestPeer_NextCatalogDelay(t *testing.T) {
+	const s = time.Second
+	tests := []struct {
+		name     string
+		refresh  time.Duration
+		retry    time.Duration
+		failures int
+		want     time.Duration
+	}{
+		{"success uses refresh", 300 * s, 15 * s, 0, 300 * s},
+		{"first failure", 300 * s, 15 * s, 1, 15 * s},
+		{"second failure doubles", 300 * s, 15 * s, 2, 30 * s},
+		{"fifth failure", 300 * s, 15 * s, 5, 240 * s},
+		{"capped at refresh", 300 * s, 15 * s, 6, 300 * s},
+		{"stays capped for a huge failure count", 300 * s, 15 * s, 1000, 300 * s},
+		{"retry above refresh is clamped", 10 * s, 15 * s, 1, 10 * s},
+		{"retry equal to refresh disables backoff", 120 * s, 120 * s, 3, 120 * s},
+		{"zero retry falls back to refresh", 120 * s, 0, 2, 120 * s},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, nextCatalogDelay(tt.refresh, tt.retry, tt.failures))
+		})
+	}
+}
+
+// TestPeer_CatalogRetriesAfterFailure proves a failed startup fetch is
+// retried after catalog.retry, not after the full catalog.refresh.
+func TestPeer_CatalogRetriesAfterFailure(t *testing.T) {
+	var fetches atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fetches.Add(1) == 1 {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		io.WriteString(w, testCatalog)
+	}))
+	t.Cleanup(srv.Close)
+	cfg := loadPeerConfig(t, `
+peers:
+  kitchen:
+    proxy: `+srv.URL+`
+    catalog:
+      refresh: 3600
+      retry: 1
+`)
+	pr := startPeer(t, cfg, nil, nil)
+
+	require.Eventually(t, func() bool { return pr.Handles("kitchen/qwen-8b") }, 5*time.Second, 20*time.Millisecond,
+		"the failed first fetch was not retried within catalog.retry")
+	assert.Equal(t, int32(2), fetches.Load())
+}

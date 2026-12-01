@@ -21,7 +21,7 @@ func TestPeerConfig_CatalogDefaults(t *testing.T) {
 		var peer PeerConfig
 		require.NoError(t, yaml.Unmarshal([]byte("proxy: http://h\n"), &peer))
 		require.True(t, peer.Discovery())
-		assert.Equal(t, &PeerCatalogConfig{Path: "/v1/models", Refresh: 120, Limit: 512}, peer.Catalog)
+		assert.Equal(t, &PeerCatalogConfig{Path: "/v1/models", Refresh: 120, Retry: 15, Limit: 512}, peer.Catalog)
 		selected, _ := peer.SelectCatalogModels([]string{"x", "y"})
 		assert.Equal(t, []string{"x", "y"}, selected)
 	})
@@ -40,12 +40,13 @@ proxy: http://h
 catalog:
   path: /api/models
   refresh: 30
+  retry: 5
   limit: 2
   transitive: true
 models:
   - a
 `), &peer))
-		assert.Equal(t, &PeerCatalogConfig{Path: "/api/models", Refresh: 30, Limit: 2, Transitive: true}, peer.Catalog)
+		assert.Equal(t, &PeerCatalogConfig{Path: "/api/models", Refresh: 30, Retry: 5, Limit: 2, Transitive: true}, peer.Catalog)
 	})
 
 	t.Run("keyword must be followed by whitespace", func(t *testing.T) {

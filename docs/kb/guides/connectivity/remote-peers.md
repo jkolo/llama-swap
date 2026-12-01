@@ -3,7 +3,7 @@ title: Route to remote peers
 summary: Expose models from another llama-swap host or API provider, listed by hand or discovered from the peer's model list.
 category: guides
 tags: [peers, remote, networking, discovery, catalog]
-config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.headers, peers.*.models, peers.*.catalog, peers.*.catalog.path, peers.*.catalog.refresh, peers.*.catalog.limit, peers.*.catalog.transitive, peers.*.catalog.context]
+config_keys: [peers, peers.*.proxy, peers.*.apiKey, peers.*.headers, peers.*.models, peers.*.catalog, peers.*.catalog.path, peers.*.catalog.refresh, peers.*.catalog.retry, peers.*.catalog.limit, peers.*.catalog.transitive, peers.*.catalog.context]
 updated: 2026-12-01
 ---
 
@@ -102,7 +102,9 @@ peers:
   warning. Local names always win.
 - **Peer offline.** The last good list is kept and cached in the store, so
   discovered models still route after a restart; requests fail only when they
-  reach the peer.
+  reach the peer. A failed fetch is tried again after `catalog.retry` seconds
+  (default 15), doubling up to `catalog.refresh`, so a peer that was down at
+  startup is picked up without waiting a full refresh.
 - **Selectors and profile pins** can name `kitchen/some-model` before it has
   been discovered. If the model never shows up, the request fails like any
   unknown model.
