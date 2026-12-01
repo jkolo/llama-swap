@@ -1007,6 +1007,10 @@ peers:
       #   fetch goes back to refresh
       # - set it to refresh to retry only on the regular schedule
       retry: 15
+      # timeout: seconds one fetch may take before it counts as failed
+      # - optional, default: 0, which uses refresh, at most 60
+      # - raise it for a peer with a very slow model list
+      timeout: 0
       # limit: maximum models discovered from this peer
       # - optional, default: 512
       # - applied after filtering, in sorted ID order

@@ -1268,6 +1268,12 @@
                                 "default": 15,
                                 "description": "Seconds before fetching again after a failed fetch. Doubles on each failure in a row up to refresh; a successful fetch goes back to refresh. 0 uses the default; set it to refresh to retry only on the regular schedule."
                             },
+                            "timeout": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "default": 0,
+                                "description": "Seconds one catalog fetch may take before it counts as failed. 0 uses refresh, at most 60. Applies on top of the peer's timeouts, so a peer that never answers cannot stall discovery."
+                            },
                             "limit": {
                                 "type": "integer",
                                 "minimum": 0,
