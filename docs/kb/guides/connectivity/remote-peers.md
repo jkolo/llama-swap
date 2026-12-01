@@ -72,6 +72,8 @@ peers:
   plain IDs and no `catalog` is never fetched.
 - Discovered models appear in `/v1/models` with the peer's name, description,
   context length and capabilities, and update without a restart.
+  A peer that reports the context size only as `max_input_tokens` (LiteLLM)
+  or `context_window` gets it copied into `context_length`.
 - Peers that are themselves llama-swap list their own peers' models and
   aliases. Those are skipped unless `catalog.transitive: true`, so two hosts
   that peer with each other do not loop.

@@ -509,3 +509,36 @@ peers:
 	require.NoError(t, pr.refreshCatalog(nil, pr.byID["litellm"], cfg.Peers["litellm"], nil))
 	assert.Equal(t, "sk-litellm", gotKey.Load())
 }
+
+// TestPeer_CatalogFillsContextLength covers peers that report the context
+// size under another name: LiteLLM sends only max_input_tokens, some
+// OpenAI-compatible servers only context_window. Without context_length the
+// model is listed with no context size at all.
+func TestPeer_CatalogFillsContextLength(t *testing.T) {
+	peer := newCatalogPeer(t, `{"object":"list","data":[
+		{"id":"litellm-model","max_input_tokens":200000,"max_output_tokens":64000},
+		{"id":"window-model","context_window":131072},
+		{"id":"both-model","context_length":32768,"max_input_tokens":999999},
+		{"id":"bare-model"}
+	]}`)
+	cfg := loadPeerConfig(t, `
+peers:
+  cloud:
+    proxy: `+peer.URL+`
+`)
+	pr, err := NewPeer(cfg, testLogger)
+	require.NoError(t, err)
+	t.Cleanup(func() { pr.Shutdown(time.Second) })
+	pr.catalogStatus = map[string]*PeerCatalogStatus{"cloud": {PeerID: "cloud"}}
+	require.NoError(t, pr.refreshCatalog(nil, pr.byID["cloud"], cfg.Peers["cloud"], nil))
+
+	contextLength := func(id string) any {
+		record, ok := cfg.PeerModelRecord("cloud", id)
+		require.True(t, ok, id)
+		return record["context_length"]
+	}
+	assert.EqualValues(t, 200000, contextLength("litellm-model"), "from max_input_tokens")
+	assert.EqualValues(t, 131072, contextLength("window-model"), "from context_window")
+	assert.EqualValues(t, 32768, contextLength("both-model"), "reported context_length wins")
+	assert.Nil(t, contextLength("bare-model"), "nothing to fill from")
+}
