@@ -1320,6 +1320,15 @@
                                 "type": "boolean",
                                 "default": false,
                                 "description": "Also import entries a llama-swap peer proxies from its own peers, and its aliases. Off by default to avoid chained names and loops."
+                            },
+                            "context": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "default": {},
+                                "description": "Context length overrides for discovered models: a regex matched anywhere in the model ID, mapped to the context length that replaces context_length and context_window from the peer. When several patterns match, the longest wins. Use it for peers that report wrong or missing context sizes."
                             }
                         },
                         "additionalProperties": false,

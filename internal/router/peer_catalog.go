@@ -308,6 +308,13 @@ func (r *Peer) applyCatalog(peerID string, peer config.PeerConfig, body []byte, 
 	}
 	selected, truncated := peer.SelectCatalogModels(ids)
 
+	for id, record := range records {
+		if n := peer.Catalog.ContextOverride(id); n > 0 {
+			record["context_length"] = n
+			record["context_window"] = n
+		}
+	}
+
 	literals := peer.LiteralModels()
 	models := make([]config.DiscoveredPeerModel, 0, len(selected)+len(literals))
 	for _, id := range selected {

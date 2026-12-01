@@ -1027,6 +1027,14 @@ peers:
       # - off by default so two llama-swap instances that peer with each
       #   other do not chain or loop model names
       transitive: false
+      # context: context length overrides for discovered models
+      # - optional, default: {}
+      # - each key is a regex matched anywhere in the model ID, like add rules
+      # - the value replaces context_length and context_window from the peer
+      # - when several patterns match, the longest one wins
+      # - useful for peers that report wrong or missing context sizes
+      context:
+        "^qwen3-235b": 262144
     models:
       - add qwen
       - remove embed

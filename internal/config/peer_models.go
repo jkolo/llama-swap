@@ -28,6 +28,33 @@ type PeerCatalogConfig struct {
 	// Transitive imports entries the peer itself proxies from its own peers,
 	// and its aliases. They are skipped by default.
 	Transitive bool `yaml:"transitive"`
+	// Context maps regexes over discovered model IDs to a context length
+	// that replaces what the peer reports, for peers whose numbers are
+	// wrong or missing. See ContextOverride for which pattern wins.
+	Context map[string]int `yaml:"context,omitempty"`
+}
+
+// ContextOverride returns the catalog.context length for a model ID, or 0
+// when no pattern matches. Patterns match anywhere in the ID like add and
+// remove rules. When several match, the longest pattern wins and ties go to
+// the lexically smaller one, so a specific "^glm-5-3" beats "^glm-5"
+// whatever the map order.
+func (c PeerCatalogConfig) ContextOverride(modelID string) int {
+	best, tokens := "", 0
+	for pattern, n := range c.Context {
+		re, err := regexp.Compile(pattern)
+		if err != nil {
+			// Validated at load; only hand-built configs reach this.
+			continue
+		}
+		if !re.MatchString(modelID) {
+			continue
+		}
+		if tokens == 0 || len(pattern) > len(best) || (len(pattern) == len(best) && pattern < best) {
+			best, tokens = pattern, n
+		}
+	}
+	return tokens
 }
 
 const (
@@ -113,6 +140,14 @@ func normalizePeerModels(c *rawPeerConfig) error {
 		}
 		if cat.Limit < 0 {
 			return fmt.Errorf("catalog.limit cannot be negative")
+		}
+		for pattern, tokens := range cat.Context {
+			if tokens <= 0 {
+				return fmt.Errorf("catalog.context: %q must be greater than 0", pattern)
+			}
+			if _, err := regexp.Compile(pattern); err != nil {
+				return fmt.Errorf("catalog.context: invalid regex %q: %w", pattern, err)
+			}
 		}
 	}
 	return nil
