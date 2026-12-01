@@ -136,18 +136,26 @@ type catalogRefresh struct {
 
 // runCatalog is the only code that fetches a peer's catalog, so fetches for
 // one peer never overlap. It fetches on the catalog.refresh interval and on
-// manual refreshes, at most one manual fetch per minManualRefresh.
+// manual refreshes, at most one manual fetch per minManualRefresh. After a
+// failed fetch it tries again sooner, on the catalog.retry backoff.
 func (r *Peer) runCatalog(cache store.CacheRepository, member *peerMember, peer config.PeerConfig, onChange func(string)) {
 	interval := time.Duration(peer.Catalog.Refresh) * time.Second
+	retry := time.Duration(peer.Catalog.Retry) * time.Second
 	var lastDone time.Time
 	var lastErr error
-	fetch := func() {
+	failures := 0
+	fetch := func() time.Duration {
 		lastErr = r.refreshCatalog(cache, member, peer, onChange)
 		lastDone = time.Now()
+		if lastErr != nil {
+			failures++
+		} else {
+			failures = 0
+		}
+		return nextCatalogDelay(interval, retry, failures)
 	}
 
-	fetch()
-	timer := time.NewTimer(interval)
+	timer := time.NewTimer(fetch())
 	defer timer.Stop()
 	for {
 		select {
@@ -155,12 +163,10 @@ func (r *Peer) runCatalog(cache store.CacheRepository, member *peerMember, peer 
 			// Waiting callers return through shutdownCtx too.
 			return
 		case <-timer.C:
-			fetch()
-			timer.Reset(interval)
+			timer.Reset(fetch())
 		case call := <-member.refresh:
 			if time.Since(lastDone) >= r.minManualRefresh {
-				fetch()
-				timer.Reset(interval)
+				timer.Reset(fetch())
 			}
 			// Clear pending first, so a caller arriving after this starts a
 			// new refresh rather than joining a finished one.
@@ -171,6 +177,20 @@ func (r *Peer) runCatalog(cache store.CacheRepository, member *peerMember, peer 
 			close(call.done)
 		}
 	}
+}
+
+// nextCatalogDelay returns how long the catalog loop waits before the next
+// fetch after failures fetches in a row failed: refresh after a success,
+// otherwise retry doubled per failure and capped at refresh.
+func nextCatalogDelay(refresh, retry time.Duration, failures int) time.Duration {
+	if failures <= 0 || retry <= 0 {
+		return refresh
+	}
+	delay := retry
+	for i := 1; i < failures && delay < refresh; i++ {
+		delay *= 2
+	}
+	return min(delay, refresh)
 }
 
 // RefreshCatalog asks a peer's catalog loop to fetch the model list now and
