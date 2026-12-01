@@ -178,6 +178,15 @@ catalog:
 `,
 			wantErr: "catalog.context",
 		},
+		{
+			name: "negative catalog retry",
+			yaml: `
+proxy: http://localhost:8080
+catalog:
+  retry: -1
+`,
+			wantErr: "catalog.retry",
+		},
 	}
 
 	for _, tt := range tests {

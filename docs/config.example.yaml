@@ -1018,6 +1018,12 @@ peers:
       # refresh: seconds between fetches
       # - optional, default: 120, minimum: 10
       refresh: 120
+      # retry: seconds before fetching again after a failed fetch
+      # - optional, default: 15
+      # - doubles on each failure in a row up to refresh; a successful
+      #   fetch goes back to refresh
+      # - set it to refresh to retry only on the regular schedule
+      retry: 15
       # limit: maximum models discovered from this peer
       # - optional, default: 512
       # - applied after filtering, in sorted ID order

@@ -1310,6 +1310,12 @@
                                 "default": 120,
                                 "description": "Seconds between catalog fetches."
                             },
+                            "retry": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "default": 15,
+                                "description": "Seconds before fetching again after a failed fetch. Doubles on each failure in a row up to refresh; a successful fetch goes back to refresh. 0 uses the default; set it to refresh to retry only on the regular schedule."
+                            },
                             "limit": {
                                 "type": "integer",
                                 "minimum": 0,

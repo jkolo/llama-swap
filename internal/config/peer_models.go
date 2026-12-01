@@ -14,6 +14,7 @@ const (
 	DefaultPeerCatalogPath    = "/v1/models"
 	DefaultPeerCatalogRefresh = 120
 	DefaultPeerCatalogLimit   = 512
+	DefaultPeerCatalogRetry   = 15
 	MinPeerCatalogRefresh     = 10
 )
 
@@ -23,6 +24,10 @@ type PeerCatalogConfig struct {
 	Path string `yaml:"path"`
 	// Refresh is how often, in seconds, the catalog is fetched again.
 	Refresh int `yaml:"refresh"`
+	// Retry is the first delay, in seconds, before fetching again after a
+	// failed fetch. It doubles on each failure in a row up to Refresh; a
+	// successful fetch goes back to Refresh.
+	Retry int `yaml:"retry"`
 	// Limit caps how many discovered models are kept from this peer.
 	Limit int `yaml:"limit"`
 	// Transitive imports entries the peer itself proxies from its own peers,
@@ -134,6 +139,12 @@ func normalizePeerModels(c *rawPeerConfig) error {
 		}
 		if cat.Refresh < MinPeerCatalogRefresh {
 			return fmt.Errorf("catalog.refresh must be at least %d seconds", MinPeerCatalogRefresh)
+		}
+		if cat.Retry == 0 {
+			cat.Retry = DefaultPeerCatalogRetry
+		}
+		if cat.Retry < 0 {
+			return fmt.Errorf("catalog.retry cannot be negative")
 		}
 		if cat.Limit == 0 {
 			cat.Limit = DefaultPeerCatalogLimit
