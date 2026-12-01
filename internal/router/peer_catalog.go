@@ -372,10 +372,27 @@ func parsePeerCatalog(body []byte, transitive bool) (map[string]map[string]any, 
 			}
 		}
 		if _, dup := records[id]; !dup {
+			fillContextLength(record)
 			records[id] = record
 		}
 	}
 	return records, nil
+}
+
+// fillContextLength sets context_length from the field a peer reports the
+// context size under when it leaves context_length out: LiteLLM sends only
+// max_input_tokens, and some OpenAI-compatible servers only context_window.
+// A reported context_length is kept as is.
+func fillContextLength(record map[string]any) {
+	if n, _ := record["context_length"].(float64); n > 0 {
+		return
+	}
+	for _, key := range []string{"max_input_tokens", "context_window"} {
+		if n, _ := record[key].(float64); n > 0 {
+			record["context_length"] = int(n)
+			return
+		}
+	}
 }
 
 // llamaSwapEntryType returns meta.llamaswap.type from a llama-swap model
