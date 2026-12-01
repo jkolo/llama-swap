@@ -277,8 +277,7 @@ func (r *Peer) refreshCatalog(cache store.CacheRepository, member *peerMember, p
 // fetchCatalog requests the peer's model list through the same transport
 // that proxies its requests, so Tailcat, timeouts and the API key apply.
 func (r *Peer) fetchCatalog(member *peerMember, peer config.PeerConfig) ([]byte, error) {
-	timeout := min(time.Duration(peer.Catalog.Refresh)*time.Second, time.Minute)
-	ctx, cancel := context.WithTimeout(r.shutdownCtx, timeout)
+	ctx, cancel := context.WithTimeout(r.shutdownCtx, peer.Catalog.FetchTimeout())
 	defer cancel()
 
 	u := peer.ProxyURL.JoinPath(peer.Catalog.Path)

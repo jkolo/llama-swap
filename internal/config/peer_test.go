@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -186,6 +187,15 @@ catalog:
   retry: -1
 `,
 			wantErr: "catalog.retry",
+		},
+		{
+			name: "negative catalog timeout",
+			yaml: `
+proxy: http://localhost:8080
+catalog:
+  timeout: -1
+`,
+			wantErr: "catalog.timeout",
 		},
 	}
 
@@ -480,5 +490,25 @@ func TestPeerCatalogConfig_ContextOverride(t *testing.T) {
 		if got := cat.ContextOverride(tt.id); got != tt.want {
 			t.Errorf("ContextOverride(%q) = %d, want %d (longest matching pattern wins)", tt.id, got, tt.want)
 		}
+	}
+}
+
+func TestPeerCatalogConfig_FetchTimeout(t *testing.T) {
+	tests := []struct {
+		name string
+		cat  PeerCatalogConfig
+		want time.Duration
+	}{
+		{"explicit timeout", PeerCatalogConfig{Refresh: 3600, Timeout: 5}, 5 * time.Second},
+		{"explicit timeout above a minute", PeerCatalogConfig{Refresh: 3600, Timeout: 300}, 300 * time.Second},
+		{"default follows a short refresh", PeerCatalogConfig{Refresh: 30}, 30 * time.Second},
+		{"default is at most a minute", PeerCatalogConfig{Refresh: 3600}, time.Minute},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.cat.FetchTimeout(); got != tt.want {
+				t.Errorf("FetchTimeout() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
