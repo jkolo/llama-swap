@@ -148,6 +148,36 @@ models:
 `,
 			wantErr: "headers: \"bad header\" is not a valid HTTP header name",
 		},
+		{
+			name: "catalog context override",
+			yaml: `
+proxy: http://localhost:8080
+catalog:
+  context:
+    "^glm-5": 1048576
+`,
+			wantErr: "",
+		},
+		{
+			name: "catalog context with invalid regex",
+			yaml: `
+proxy: http://localhost:8080
+catalog:
+  context:
+    "glm-(": 1048576
+`,
+			wantErr: "catalog.context",
+		},
+		{
+			name: "catalog context with non-positive tokens",
+			yaml: `
+proxy: http://localhost:8080
+catalog:
+  context:
+    "^glm-5": 0
+`,
+			wantErr: "catalog.context",
+		},
 	}
 
 	for _, tt := range tests {
@@ -417,5 +447,29 @@ peers:
 `))
 	if err == nil || !strings.Contains(err.Error(), "conflicts with fully qualified peer model name") {
 		t.Fatalf("LoadConfigFromReader error = %v, want peer FQN conflict", err)
+	}
+}
+
+func TestPeerCatalogConfig_ContextOverride(t *testing.T) {
+	cat := PeerCatalogConfig{Context: map[string]int{
+		"^glm-5":        1000,
+		"^glm-5-3":      2000,
+		"deepseek":      3000,
+		"^glm-5-3-fast": 4000,
+	}}
+	tests := []struct {
+		id   string
+		want int
+	}{
+		{"glm-5-1", 1000},
+		{"glm-5-3", 2000},
+		{"glm-5-3-fast-preview", 4000},
+		{"vendor/deepseek-v4", 3000},
+		{"qwen3", 0},
+	}
+	for _, tt := range tests {
+		if got := cat.ContextOverride(tt.id); got != tt.want {
+			t.Errorf("ContextOverride(%q) = %d, want %d (longest matching pattern wins)", tt.id, got, tt.want)
+		}
 	}
 }
